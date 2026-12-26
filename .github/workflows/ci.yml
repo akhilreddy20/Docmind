@@ -100,6 +100,128 @@ jobs:
         if: always()
         run: tail -n 100 /tmp/api.log /tmp/worker.log
 
+  semantic-cache:
+    name: Semantic cache on Redis Stack (RediSearch)
+    runs-on: ubuntu-latest
+    needs: api
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: documind
+          POSTGRES_PASSWORD: documind
+          POSTGRES_DB: documind
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U documind"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis/redis-stack-server:7.4.0-v1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://documind:documind@localhost:5432/documind
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret
+      MOCK_LLM: "true"
+      SEMANTIC_CACHE_THRESHOLD: "0.85"
+      PORT: 4000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - name: Build API
+        working-directory: apps/api
+        run: npm ci && npm run build
+      - name: Start API and ingestion worker
+        working-directory: apps/api
+        run: |
+          nohup node dist/main.js > /tmp/api.log 2>&1 &
+          nohup node dist/worker.main.js > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4000/health && exit 0
+            sleep 1
+          done
+          echo "API did not become healthy"; cat /tmp/api.log; exit 1
+      - name: Paraphrased question is a semantic cache hit
+        run: bash scripts/semantic-cache-check.sh
+      - name: Service logs
+        if: always()
+        run: tail -n 100 /tmp/api.log /tmp/worker.log
+
+  e2e-openai:
+    name: Live OpenAI smoke (runs when OPENAI_API_KEY secret is set)
+    runs-on: ubuntu-latest
+    needs: e2e
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: documind
+          POSTGRES_PASSWORD: documind
+          POSTGRES_DB: documind
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U documind"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis/redis-stack-server:7.4.0-v1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://documind:documind@localhost:5432/documind
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret
+      MOCK_LLM: "false"
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      PORT: 4000
+    steps:
+      - name: Check for OpenAI key
+        id: key
+        run: echo "present=${{ env.OPENAI_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.key.outputs.present != 'true'
+        run: echo "::notice::OPENAI_API_KEY secret not set; skipping live OpenAI test"
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@v4
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - if: steps.key.outputs.present == 'true'
+        name: Build API
+        working-directory: apps/api
+        run: npm ci && npm run build
+      - if: steps.key.outputs.present == 'true'
+        name: Start API and ingestion worker
+        working-directory: apps/api
+        run: |
+          nohup node dist/main.js > /tmp/api.log 2>&1 &
+          nohup node dist/worker.main.js > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4000/health && exit 0
+            sleep 1
+          done
+          echo "API did not become healthy"; cat /tmp/api.log; exit 1
+      - if: steps.key.outputs.present == 'true'
+        name: Smoke test against real OpenAI
+        run: |
+          bash scripts/smoke-test.sh | tee /tmp/smoke.txt
+          test "$(grep -c '"status":"ready"' /tmp/smoke.txt)" -eq 3
+          grep -q '"usage":{"promptTokens":[1-9]' /tmp/smoke.txt
+          grep -q '"cache":"exact"' /tmp/smoke.txt
+      - name: Service logs
+        if: always() && steps.key.outputs.present == 'true'
+        run: tail -n 100 /tmp/api.log /tmp/worker.log
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest

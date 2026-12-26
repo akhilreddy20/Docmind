@@ -1,8 +1,15 @@
 # DocuMind — Production-Grade RAG Knowledge Assistant
 
+[![CI](https://github.com/akhilreddy20/Docmind/actions/workflows/ci.yml/badge.svg)](https://github.com/akhilreddy20/Docmind/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Ask natural-language questions across your own documents (PDF, DOCX, Markdown, TXT, HTML, CSV, JSON) and get streamed, cited answers.
 
 **Stack:** Next.js 15 · NestJS 10 · PostgreSQL 16 + pgvector · Redis (Stack) · BullMQ · OpenAI
+
+![DocuMind: streamed answer with sources, hybrid retrieval scores (vector rank, cosine, BM25) and an exact cache hit](docs/screenshot.png)
+
+<sub>Screenshot taken in offline mock mode (`MOCK_LLM=true`). The retrieval table shows the vector and BM25 rankings that Reciprocal Rank Fusion combines; the second question is served from the Redis cache in 3 ms.</sub>
 
 ```
 ┌────────────┐   POST /query/stream (SSE)   ┌──────────────────────── NestJS API ───────────────────────┐
@@ -52,6 +59,8 @@ npm run dev                 # API on :4000 (runs migrations on boot)
 npm run dev:worker          # in another terminal; start as many as you like
 cd ../web && npm ci && npm run dev   # http://localhost:3000
 ```
+
+**Using a hosted Postgres (e.g. Supabase):** enable the `vector` extension, then use the connection *pooler* URL (Session mode) and append `?sslmode=require`. The direct `db.<ref>.supabase.co` host is IPv6-only on many plans and often fails from home networks.
 
 **Offline mode:** `MOCK_LLM=true` swaps OpenAI for deterministic hashed bag-of-words embeddings and an extractive "answer". The whole pipeline (ingestion, hybrid search, both cache tiers, rate limiting, SSE) runs with no API key, which is handy for CI and demos.
 
@@ -118,6 +127,17 @@ cd apps/api && npm test
 
 There are unit tests for the chunker, RRF fusion and the vector/cache helpers. There are also integration tests for the token bucket against a real Redis: burst capacity, refunds, and atomicity under 50 concurrent requests. These are skipped when Redis is unavailable.
 
+CI (`.github/workflows/ci.yml`) runs on every push:
+
+| Job | What it proves |
+|---|---|
+| API build + unit tests | type check, build, unit + Redis integration tests |
+| Web typecheck + build | the Next.js app compiles |
+| End-to-end smoke (mock LLM) | real Postgres/pgvector + Redis: upload → worker ingestion → hybrid search → SSE → exact cache hit |
+| Semantic cache on Redis Stack | the RediSearch HNSW path: `semanticCacheMode` is `redisearch` and a paraphrased question is a semantic cache hit |
+| Live OpenAI smoke | the same flow against the real OpenAI API. Runs only when the `OPENAI_API_KEY` repository secret is set |
+| Docker images build | both Dockerfiles build |
+
 ## Project layout
 
 ```
@@ -134,3 +154,7 @@ apps/api/src
 apps/web                        Next.js App Router UI (upload, live ingest progress, streaming chat, citations, retrieval-score inspector)
 samples/                        example documents
 ```
+
+## License
+
+[MIT](LICENSE)
