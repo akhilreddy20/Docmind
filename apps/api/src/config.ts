@@ -53,6 +53,9 @@ export const config = {
     limiterMax: num('INGEST_LIMITER_MAX', 50),
     limiterDurationMs: num('INGEST_LIMITER_DURATION_MS', 1000),
     attempts: num('INGEST_ATTEMPTS', 3),
+    // Run the ingestion worker inside the API process. Only for single-instance hosting
+    // (e.g. a free tier with no background workers); production runs dedicated workers.
+    runInApi: bool('RUN_WORKER_IN_API', false),
   },
 
   retrieval: {
