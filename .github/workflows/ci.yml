@@ -2,23 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
 
 jobs:
   api:
+    name: API build + unit tests
     runs-on: ubuntu-latest
-    services:
-      redis:
-        image: redis:7
-        ports: ["6379:6379"]
-        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     defaults:
       run:
         working-directory: apps/api
-    env:
-      MOCK_LLM: "true"
-      REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,17 +20,17 @@ jobs:
           cache: npm
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit -p tsconfig.json
-      - run: npm test
       - run: npm run build
+      - run: npm test
 
   web:
+    name: Web typecheck + build
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/web
     env:
-      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,4 +39,71 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run build
+
+  e2e:
+    name: End-to-end smoke (mock LLM)
+    runs-on: ubuntu-latest
+    needs: api
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: documind
+          POSTGRES_PASSWORD: documind
+          POSTGRES_DB: documind
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U documind"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://documind:documind@localhost:5432/documind
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret
+      MOCK_LLM: "true"
+      PORT: 4000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - name: Build API
+        working-directory: apps/api
+        run: npm ci && npm run build
+      - name: Start API and ingestion worker
+        working-directory: apps/api
+        run: |
+          nohup node dist/main.js > /tmp/api.log 2>&1 &
+          nohup node dist/worker.main.js > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4000/health && exit 0
+            sleep 1
+          done
+          echo "API did not become healthy"; cat /tmp/api.log; exit 1
+      - name: Smoke test (register, upload, ingest, query, cache)
+        run: |
+          bash scripts/smoke-test.sh | tee /tmp/smoke.txt
+          # Every sample document must finish ingestion.
+          test "$(grep -c '"status":"ready"' /tmp/smoke.txt)" -eq 3
+          # Asking the same question again (different case) must hit the exact cache.
+          grep -q '"cache":"exact"' /tmp/smoke.txt
+      - name: Service logs
+        if: always()
+        run: tail -n 100 /tmp/api.log /tmp/worker.log
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t documind-api apps/api
+      - run: docker build -t documind-web apps/web
