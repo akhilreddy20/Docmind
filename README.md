@@ -10,6 +10,17 @@ Ask natural-language questions across your own documents (PDF, DOCX, Markdown, T
 **Live demo:** https://documind-web-5vdb.onrender.com — create an account, upload a document (try the files in `samples/`) and ask a question.
 <sub>Hosted on Render's free tier (`render.yaml`): the first visit after ~15 minutes idle takes about a minute to wake up. The free tier has no background workers, so the demo runs the ingestion worker inside the API process (`RUN_WORKER_IN_API=true`) and uses Render Key Value, where the semantic cache falls back to its brute-force mode instead of RediSearch.</sub>
 
+**Lighthouse scores** (production build, median of 5 runs; mobile uses Lighthouse's default slow-4G and 4× CPU throttling):
+
+| Page | Device | Performance | Accessibility | Best practices | SEO |
+|---|---|---|---|---|---|
+| Sign-in | Mobile | **98** | **100** | **100** | **100** |
+| Sign-in | Desktop | **100** | **100** | **100** | **100** |
+| Workspace (signed in) | Mobile | **98** | **100** | **100** | **100** |
+| Workspace (signed in) | Desktop | **100** | **100** | **100** | **100** |
+
+<sub>Sign-in mobile is from Lighthouse CI (Lighthouse 12.6, the same setup as the `lighthouse` CI job). The other rows are from `apps/web/perf/lighthouse.mjs` (Lighthouse 12.8), because the workspace needs a signed-in session. Every CI run re-measures the sign-in page and posts its scores to the job summary. Metric details are under [Performance](#performance).</sub>
+
 ![DocuMind workspace: the answer pipeline built from live server stages, and the sources on a 3D cylinder carousel](docs/screenshot.jpg)
 
 <sub>Screenshots taken in offline mock mode (`MOCK_LLM=true`). Above: the answer pipeline (cache → embed → hybrid retrieval → generate) assembled from real server stages, and the sources on a cylinder carousel. Below: the sign-in page with the 3D document flythrough and the liquid cursor reveal settled on the answer.</sub>
