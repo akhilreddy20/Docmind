@@ -314,8 +314,24 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci && npm run build
-      - name: Run Lighthouse CI
-        run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.json
+      - run: npm install -g @lhci/cli@0.15.1
+      # collect -> upload -> summary -> assert, so the scores are reported even when a budget fails.
+      - name: Collect (5 runs, mobile)
+        run: lhci collect --config=./lighthouserc.json
+      - name: Save reports
+        run: lhci upload --config=./lighthouserc.json
+      - name: Report scores
+        if: always()
+        run: node scripts/lighthouse-summary.mjs ./lhci-report
+      - name: Enforce budgets (fails the build if a score drops)
+        run: lhci assert --config=./lighthouserc.json
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: apps/web/lhci-report
+          retention-days: 14
 
   docker:
     name: Docker images build
