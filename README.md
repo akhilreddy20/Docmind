@@ -127,7 +127,7 @@ Measured on the production build (`next build && next start`), with the API on t
 
 All of these are in Google's "good" range (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1). With virtualization, input latency doesn't change as the history grows: INP is 48 ms with 2,000 messages, the same as with none. The 0.04 CLS in the long-history run comes from loading 2,000 messages into the view at once (estimated row heights being corrected as rows are measured); a normal conversation stays at 0.001.
 
-These numbers are from a fast machine on localhost, so treat them as an upper bound for the free Render demo, which adds network latency and cold starts. The `lighthouse` CI job re-checks budgets on every push: accessibility ≥ 0.95 and CLS ≤ 0.1 fail the build; performance ≥ 0.9, LCP ≤ 2.5 s and TBT ≤ 200 ms warn.
+These numbers are from a fast machine on localhost, so treat them as an upper bound for the free Render demo, which adds network latency and cold starts. The `lighthouse` CI job re-measures the sign-in page on every push and pull request (5 mobile runs). It **fails the build** if the median performance score drops below 90, accessibility below 95 or best practices below 90, or if LCP goes over 2.5 s, TBT over 300 ms or CLS over 0.1. The scores appear in the job summary and as an annotation on the PR.
 
 ## API
 
@@ -230,7 +230,7 @@ CI (`.github/workflows/ci.yml`) runs on every push:
 | Semantic cache on Redis Stack | the RediSearch HNSW path: `semanticCacheMode` is `redisearch` and a paraphrased question is a semantic cache hit |
 | Live OpenAI smoke | the same flow against the real OpenAI API. Runs only when the `OPENAI_API_KEY` repository secret is set |
 | Web E2E (Playwright, axe) | the 27 browser tests above, against real Postgres + Redis + API + worker |
-| Lighthouse budgets | Lighthouse CI on the production build: accessibility and CLS fail the build, performance metrics warn |
+| Lighthouse budgets | Lighthouse CI on the production build (5 runs, median). A drop in the performance, accessibility or best-practices score, or LCP / TBT / CLS over budget, fails the build. Scores are posted to the job summary |
 | Docker images build | both Dockerfiles build |
 
 ## Project layout
