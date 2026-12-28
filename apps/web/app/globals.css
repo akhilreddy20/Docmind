@@ -246,7 +246,7 @@ button.link.danger { color: var(--danger); }
 .hero-sub { color: #aab3d6; font-size: 15px; margin: 0 0 28px; }
 
 /* Clip-path reveal: each line wipes in left-to-right */
-.reveal-line { display: block; clip-path: inset(0 100% 0 0); animation: clip-reveal .9s cubic-bezier(.2, .7, .1, 1) forwards; }
+.reveal-line { display: block; clip-path: inset(0 100% 0 0); animation: clip-reveal .5s cubic-bezier(.2, .7, .1, 1) forwards; }
 @keyframes clip-reveal { to { clip-path: inset(0 0 0 0); } }
 
 /* Liquid cursor reveal */
@@ -254,7 +254,7 @@ button.link.danger { color: var(--danger); }
   position: relative; border-radius: 14px; padding: 14px 16px 12px; max-width: 520px;
   background: rgb(10 14 34 / .72); border: 1px solid rgb(255 255 255 / .14);
   backdrop-filter: blur(6px); box-shadow: 0 20px 60px rgb(0 0 0 / .4); cursor: crosshair;
-  clip-path: inset(0 0 100% 0 round 14px); animation: clip-reveal-up .8s .6s cubic-bezier(.2, .7, .1, 1) forwards;
+  clip-path: inset(0 0 100% 0 round 14px); animation: clip-reveal-up .45s .2s cubic-bezier(.2, .7, .1, 1) forwards;
 }
 @keyframes clip-reveal-up { to { clip-path: inset(0 0 0 0 round 14px); } }
 .liquid-q { font-size: 13px; color: #dfe4ff; margin-bottom: 10px; }
@@ -286,13 +286,13 @@ button.link.danger { color: var(--danger); }
 
 /* 3D card flip */
 .flip-card { transform-style: preserve-3d; position: relative; }
-.flip-card.out { animation: flip-out .22s cubic-bezier(.4, 0, 1, 1) forwards; pointer-events: none; }
-.flip-card.in { animation: flip-in .34s cubic-bezier(.1, .8, .2, 1); pointer-events: none; }
+.flip-card.out { animation: flip-out .14s cubic-bezier(.4, 0, 1, 1) forwards; pointer-events: none; }
+.flip-card.in { animation: flip-in .2s cubic-bezier(.1, .8, .2, 1); pointer-events: none; }
 .flip-card::after {
   content: ''; position: absolute; inset: 0; border-radius: 14px; pointer-events: none; opacity: 0;
   background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .55) 50%, transparent 70%);
 }
-.flip-card.out::after, .flip-card.in::after { animation: sheen .5s ease-out; }
+.flip-card.out::after, .flip-card.in::after { animation: sheen .3s ease-out; }
 @keyframes flip-out { to { transform: rotateY(90deg) scale(.95); } }
 @keyframes flip-in { from { transform: rotateY(-90deg) scale(.95); } to { transform: none; } }
 @keyframes sheen { 0% { opacity: .0; transform: translateX(-30%); } 40% { opacity: .7; } 100% { opacity: 0; transform: translateX(30%); } }
@@ -300,13 +300,13 @@ button.link.danger { color: var(--danger); }
 @media (min-width: 960px) { .auth-brand { display: none; } }
 
 /* Hyperspace overlay */
-.hyperspace { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 100; pointer-events: none; transition: opacity .25s; }
+.hyperspace { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 100; pointer-events: none; transition: opacity .15s; }
 .hyperspace.done { opacity: 0; }
 .dust { position: fixed; z-index: 50; pointer-events: none; }
 
 /* ───────────────────────── Workspace effects ───────────────────────── */
 /* Genie: a new upload pours out of the upload button into the list */
-.genie { transform-origin: 50% 0; animation: genie-in .55s cubic-bezier(.2, .8, .2, 1) both; }
+.genie { transform-origin: 50% 0; animation: genie-in .3s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes genie-in {
   0% { transform: translateY(-46px) scale(.35, .08); clip-path: polygon(42% 0, 58% 0, 58% 100%, 42% 100%); opacity: 0; }
   35% { transform: translateY(-20px) scale(.6, .5); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); opacity: 1; }
@@ -320,9 +320,9 @@ button.link.danger { color: var(--danger); }
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
 }
 .pipeline-rail { position: absolute; left: 6px; right: 6px; top: 15px; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
-.pipeline-rail > span { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.pipeline-rail > span { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
 .step { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.step-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--border); position: relative; z-index: 1; transition: background .3s, border-color .3s; }
+.step-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--border); position: relative; z-index: 1; transition: background .2s, border-color .2s; }
 .step.active .step-dot { border-color: var(--accent); background: var(--accent); animation: pulse-ring 1.2s ease-out infinite; }
 .step.done .step-dot { border-color: var(--accent); background: var(--accent); }
 .step.skipped .step-dot { border-style: dashed; border-color: var(--muted); }
@@ -331,7 +331,7 @@ button.link.danger { color: var(--danger); }
 .step-label { font-weight: 600; }
 .step-detail { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step.pending .step-text { opacity: .45; }
-.step.active .step-text, .step.done .step-text, .step.skipped .step-text { animation: clip-reveal-x .5s cubic-bezier(.2, .7, .1, 1) both; }
+.step.active .step-text, .step.done .step-text, .step.skipped .step-text { animation: clip-reveal-x .25s cubic-bezier(.2, .7, .1, 1) both; }
 @keyframes clip-reveal-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .pipeline.compact { padding-top: 6px; }
 .pipeline.compact .step-label { font-weight: 500; color: var(--muted); }
