@@ -28,7 +28,7 @@ export default function AuthForm({ onAuthed }: { onAuthed: (u: User) => void }) 
         body: JSON.stringify({ email, password }),
       });
       session.save(res.accessToken, res.user);
-      // Hyperspace jump into the app while the workspace chunk downloads in parallel.
+      // Short hyperspace jump into the app while the workspace chunk downloads in parallel.
       const workspace = import('./Workspace');
       if (!prefersReducedMotion()) {
         const { playHyperspace } = await import('@/lib/effects/hyperspace');
@@ -77,14 +77,14 @@ export default function AuthForm({ onAuthed }: { onAuthed: (u: User) => void }) 
             <span className="logo">◆</span> DocuMind
           </p>
           <p className="hero-title">
-            <span className="reveal-line" style={{ animationDelay: '80ms' }}>
+            <span className="reveal-line" style={{ animationDelay: '40ms' }}>
               Every answer,
             </span>
-            <span className="reveal-line accent" style={{ animationDelay: '260ms' }}>
+            <span className="reveal-line accent" style={{ animationDelay: '120ms' }}>
               cited from your documents.
             </span>
           </p>
-          <p className="hero-sub reveal-line" style={{ animationDelay: '440ms' }}>
+          <p className="hero-sub reveal-line" style={{ animationDelay: '200ms' }}>
             Hybrid BM25 + vector search, streamed answers, sources you can check.
           </p>
           <LiquidReveal />

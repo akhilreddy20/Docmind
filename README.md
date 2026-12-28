@@ -70,19 +70,19 @@ The Next.js app (`apps/web`) is built to stay usable on bad networks, with long 
 
 ## Interface effects
 
-The effects are there to explain the product, not to decorate it. Each one is mapped to a real event, is cheap, and turns off under `prefers-reduced-motion`.
+The effects are there to explain the product, not to decorate it. Each one is mapped to a real event, is cheap, and turns off under `prefers-reduced-motion`. They are kept short so they never slow anyone down: every one-shot effect finishes in under 0.5 s, and none of them blocks input.
 
 | Effect | Where | What it shows | Cost |
 |---|---|---|---|
 | **3D page flythrough** | Sign-in hero | Your documents streaming past: the corpus DocuMind searches | CSS `transform`/`opacity` keyframes only, so it runs on the compositor with no main-thread work |
-| **Clip-path reveal** | Sign-in headline, the answer pipeline's steps | Text wipes in as it becomes true | One-shot CSS |
-| **Liquid cursor reveal** | Sign-in hero | A document shown "unread"; a trail of three lagging blobs reveals the highlighted, cited answer underneath. Until you move the mouse, it wanders, then settles on the answer and swells to cover it | One rAF loop writing six CSS variables. It stops when idle, off-screen or in a background tab, and is skipped on touch screens |
-| **3D product flip** | Sign-in card | "Sign in" ⇄ "Create account" flips like a card, with a sheen sweep. Focus lands in the email field afterwards | CSS keyframes |
-| **Hyperspace tunnel** | After sign-in | A 650 ms jump to light speed that hides the download of the workspace code (fetched in parallel) | Canvas 2D, about 320 streaks, removed when done |
+| **Clip-path reveal** | Sign-in headline, the answer pipeline's steps | Text wipes in as it becomes true | One-shot CSS: 0.5 s headline, 0.25 s per pipeline step |
+| **Liquid cursor reveal** | Sign-in hero | A document shown "unread"; a trail of three lagging blobs reveals the highlighted, cited answer underneath. Until you move the mouse, it wanders for 2 s, then settles on the answer and swells to cover it | One rAF loop writing six CSS variables. It stops when idle, off-screen or in a background tab, and is skipped on touch screens |
+| **3D product flip** | Sign-in card | "Sign in" ⇄ "Create account" flips like a card, with a sheen sweep. Focus lands in the email field afterwards | CSS keyframes, 0.34 s total |
+| **Hyperspace tunnel** | After sign-in | A 380 ms jump to light speed that hides the download of the workspace code (fetched in parallel) | Canvas 2D, about 320 streaks, removed when done |
 | **Agentic build** | Every answer | The RAG pipeline assembles itself from real SSE `stage` events: answer cache → embed question → hybrid retrieval → generate. Each step then reports what it did: cache miss/hit, model, "3 sources · 14 ms", "2.9 s · 953 tok". On a cache hit the skipped steps say so | React state from events the server already sends |
 | **Cylinder carousel + click momentum** | Sources (3 or more) | Source cards on an arc of a 3D cylinder. Flick to spin: it coasts with friction, snaps to a card and rubber-bands at the ends. Click a card to bring it forward; ← → Home End and buttons work too. "List view" is always available | Transforms only; the loop runs only while it moves. Screen readers get a carousel/slide structure and a live "Source 2 of 3" |
-| **Genie** | New uploads | The file pours out of the upload button into the list | CSS keyframes (`transform` + `clip-path`) |
-| **Particle disintegration** | Deleting a document | The row turns to dust while the DELETE request is in flight. Its text is drawn with its own fonts onto a canvas, sampled into particles and blown away | About 1–2k particles for 750 ms, no html2canvas, loaded on first delete |
+| **Genie** | New uploads | The file pours out of the upload button into the list | CSS keyframes (`transform` + `clip-path`), 0.3 s |
+| **Particle disintegration** | Deleting a document | The row turns to dust while the DELETE request is in flight. Its text is drawn with its own fonts onto a canvas, sampled into particles and blown away | About 1–2k particles for 420 ms, no html2canvas, loaded on first delete |
 
 Cost was measured on the production build:
 

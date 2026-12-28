@@ -1,9 +1,9 @@
 /**
  * Hyperspace jump: a full-screen canvas of star streaks that accelerate toward
- * the viewer, played for a moment after sign-in while the workspace chunk loads.
+ * the viewer, played for 0.38 s after sign-in while the workspace chunk loads.
  * Pure canvas 2D, ~300 particles, removed as soon as it finishes.
  */
-export function playHyperspace(durationMs = 650): Promise<void> {
+export function playHyperspace(durationMs = 380): Promise<void> {
   return new Promise((resolve) => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const canvas = document.createElement('canvas');
@@ -33,7 +33,7 @@ export function playHyperspace(durationMs = 650): Promise<void> {
 
     const frame = (now: number) => {
       const t = Math.min(1, (now - start) / durationMs);
-      const speed = 2 + 60 * t * t; // ease-in acceleration
+      const speed = 4 + 90 * t * t; // ease-in acceleration
       ctx.fillStyle = `rgba(8, 10, 24, ${0.35 + 0.4 * t})`;
       ctx.fillRect(0, 0, w, h);
       ctx.lineCap = 'round';
@@ -60,7 +60,7 @@ export function playHyperspace(durationMs = 650): Promise<void> {
       if (t < 1) requestAnimationFrame(frame);
       else {
         canvas.classList.add('done');
-        setTimeout(() => canvas.remove(), 260);
+        setTimeout(() => canvas.remove(), 160);
         resolve();
       }
     };

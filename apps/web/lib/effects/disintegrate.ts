@@ -6,7 +6,7 @@
  * No html2canvas: only text runs, background and border are drawn, which is all
  * a document row contains.
  */
-export function disintegrate(el: HTMLElement, durationMs = 750): Promise<void> {
+export function disintegrate(el: HTMLElement, durationMs = 420): Promise<void> {
   return new Promise((resolve) => {
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return resolve();
@@ -83,7 +83,7 @@ export function disintegrate(el: HTMLElement, durationMs = 750): Promise<void> {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (const p of ps) {
         const local = Math.max(0, (t - p.delay) / (1 - p.delay * 0.5));
-        const k = local * 60;
+        const k = local * 45;
         const alpha = local <= 0 ? 1 : Math.max(0, 1 - local);
         if (alpha <= 0) continue;
         const x = pad + p.x + p.vx * k + Math.sin(p.y + k * 0.15) * local * 4;

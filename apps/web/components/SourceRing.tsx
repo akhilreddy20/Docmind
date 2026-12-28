@@ -55,13 +55,13 @@ export default function SourceRing({ sources }: { sources: Source[] }) {
     if (Math.abs(vel.current) > 0.12 && !outOfBounds) {
       // Momentum phase: coast with friction.
       rot.current += vel.current;
-      vel.current *= 0.94;
+      vel.current *= 0.9;
     } else {
       // Snap phase: spring toward the nearest card (or the requested one), rubber-banding at the ends.
       if (target.current === null || outOfBounds) target.current = -indexOf(rot.current) * step;
       vel.current = 0;
       const d = target.current - rot.current;
-      rot.current += d * 0.16;
+      rot.current += d * 0.25;
       if (Math.abs(d) < 0.05) {
         rot.current = target.current;
         paint();

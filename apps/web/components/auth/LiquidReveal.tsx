@@ -38,7 +38,7 @@ export default function LiquidReveal() {
     let pointerInside = false;
     let autopilot = true;
     const t0 = performance.now();
-    const AUTOPILOT_MS = 5200;
+    const AUTOPILOT_MS = 2000;
     const stack = el.querySelector<HTMLElement>('.liquid-stack')!;
     const answer = el.querySelector<HTMLElement>('.reveal .liquid-answer');
 
@@ -67,7 +67,7 @@ export default function LiquidReveal() {
         }
       }
       radiusTarget = !pointerInside && (!autopilot || now - t0 >= AUTOPILOT_MS) ? 175 : 74;
-      radius += (radiusTarget - radius) * 0.08;
+      radius += (radiusTarget - radius) * 0.15;
       stack.style.setProperty('--r0', `${radius.toFixed(1)}px`);
       let moving = false;
       blobs.forEach((b, i) => {
@@ -110,7 +110,7 @@ export default function LiquidReveal() {
     el.addEventListener('pointerleave', onLeave);
     document.addEventListener('visibilitychange', onVis);
     // Start after first paint so the effect never competes with page load.
-    const start = window.setTimeout(kick, 400);
+    const start = window.setTimeout(kick, 200);
     return () => {
       window.clearTimeout(start);
       cancelAnimationFrame(raf);
