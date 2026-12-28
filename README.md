@@ -7,6 +7,9 @@ Ask natural-language questions across your own documents (PDF, DOCX, Markdown, T
 
 **Stack:** Next.js 15 · NestJS 10 · PostgreSQL 16 + pgvector · Redis (Stack) · BullMQ · OpenAI
 
+**Live demo:** https://documind-web-5vdb.onrender.com — create an account, upload a document (try the files in `samples/`) and ask a question.
+<sub>Hosted on Render's free tier (`render.yaml`): the first visit after ~15 minutes idle takes about a minute to wake up. The free tier has no background workers, so the demo runs the ingestion worker inside the API process (`RUN_WORKER_IN_API=true`) and uses Render Key Value, where the semantic cache falls back to its brute-force mode instead of RediSearch.</sub>
+
 ![DocuMind: streamed answer with sources, hybrid retrieval scores (vector rank, cosine, BM25) and an exact cache hit](docs/screenshot.png)
 
 <sub>Screenshot taken in offline mock mode (`MOCK_LLM=true`). The retrieval table shows the vector and BM25 rankings that Reciprocal Rank Fusion combines; the second question is served from the Redis cache in 3 ms.</sub>
