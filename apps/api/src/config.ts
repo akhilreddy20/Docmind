@@ -41,6 +41,8 @@ export const config = {
     embeddingDim: num('EMBEDDING_DIM', 1536),
     maxAnswerTokens: num('MAX_ANSWER_TOKENS', 800),
     temperature: num('TEMPERATURE', 0.2),
+    // Per-token delay of the offline mock stream; raise it in E2E tests to exercise cancel/retry.
+    mockStreamDelayMs: num('MOCK_STREAM_DELAY_MS', 5),
   },
 
   ingestion: {

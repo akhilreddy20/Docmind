@@ -1,0 +1,7 @@
+Payment Gateway Error Reference
+
+ERR-4012: Card declined by issuing bank. The customer should contact their bank or use a different card.
+
+ERR-5003: Upstream processor timeout. The gateway did not receive a response from the processor within 30 seconds. Safe to retry with the same idempotency key after 60 seconds.
+
+ERR-9100: Merchant account suspended. Escalate to the Risk team via ticket queue RISK-OPS. Engineers cannot unblock this.

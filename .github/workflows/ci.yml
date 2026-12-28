@@ -222,6 +222,101 @@ jobs:
         if: always() && steps.key.outputs.present == 'true'
         run: tail -n 100 /tmp/api.log /tmp/worker.log
 
+  web-e2e:
+    name: Web E2E (Playwright, axe)
+    runs-on: ubuntu-latest
+    needs: [api, web]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: documind
+          POSTGRES_PASSWORD: documind
+          POSTGRES_DB: documind
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U documind"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://documind:documind@localhost:5432/documind
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret
+      MOCK_LLM: "true"
+      # Slow the mock stream down so cancel / retry can be exercised mid-answer.
+      MOCK_STREAM_DELAY_MS: "40"
+      CORS_ORIGIN: http://localhost:3000
+      PORT: 4000
+      API_URL: http://localhost:4000
+      WEB_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/api/package-lock.json
+            apps/web/package-lock.json
+      - name: Build and start API + worker
+        working-directory: apps/api
+        run: |
+          npm ci && npm run build
+          nohup node dist/main.js > /tmp/api.log 2>&1 &
+          nohup node dist/worker.main.js > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4000/health && exit 0; sleep 1; done
+          cat /tmp/api.log; exit 1
+      - name: Build web (with E2E hooks)
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000
+          NEXT_PUBLIC_E2E_HOOKS: "1"
+        run: npm ci && npm run build
+      - name: Install Playwright Chromium
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright tests
+        working-directory: apps/web
+        run: npx playwright test
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+      - name: Service logs
+        if: failure()
+        run: tail -n 100 /tmp/api.log /tmp/worker.log
+
+  lighthouse:
+    name: Lighthouse budgets
+    runs-on: ubuntu-latest
+    needs: web
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci && npm run build
+      - name: Run Lighthouse CI
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.json
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest

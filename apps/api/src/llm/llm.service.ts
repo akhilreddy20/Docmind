@@ -131,7 +131,7 @@ async function mockStream(
   for (const p of parts) {
     if (signal?.aborted) break;
     onToken(p);
-    await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, config.llm.mockStreamDelayMs));
   }
   return {
     promptTokens: estimateTokens(messages.map((m) => m.content).join('\n')),
