@@ -1,7 +1,17 @@
 import { API_URL, ApiError, QueryMeta, errorFromBody, handleUnauthorized, session, toError } from './api';
 import { SseParser } from './sse';
 
+export type PipelineStage = 'cache' | 'embed' | 'retrieve' | 'generate';
+
+export interface StageEvent {
+  stage: PipelineStage;
+  atMs: number;
+  detail?: string;
+}
+
 export interface StreamHandlers {
+  /** Server-reported pipeline progress (cache lookup, embedding, retrieval, generation). */
+  onStage?(e: StageEvent): void;
   onMeta(meta: QueryMeta): void;
   onToken(text: string): void;
   onDone(stats: Record<string, any>): void;
@@ -139,7 +149,8 @@ async function runAttempt(
       armStall(); // any bytes, including ": ping" heartbeats, prove the connection is alive
       for (const ev of parser.push(value)) {
         const payload = JSON.parse(ev.data);
-        if (ev.event === 'meta') h.onMeta(payload);
+        if (ev.event === 'stage') h.onStage?.(payload);
+        else if (ev.event === 'meta') h.onMeta(payload);
         else if (ev.event === 'token') h.onToken(payload);
         else if (ev.event === 'done') {
           done = true;

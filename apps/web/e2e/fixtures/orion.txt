@@ -1,0 +1,5 @@
+Project Orion Architecture Overview
+
+Project Orion is the internal codename for the new data platform. It ingests clickstream events through Kafka and lands them in an Iceberg lake on S3.
+
+The platform team, led by Dana Whitfield, owns Orion. On-call rotations change every Monday at 9am UTC. The query latency SLO for Orion dashboards is p95 under 800 milliseconds.

@@ -43,6 +43,7 @@ export interface QueryMeta {
   similarity?: number;
   sources: Source[];
   retrieval?: RetrievalDebug[];
+  retrievalMs?: number;
 }
 
 export interface Usage {

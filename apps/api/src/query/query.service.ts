@@ -8,7 +8,15 @@ import { TokenBucketService } from '../rate-limit/token-bucket.service';
 import { HybridSearchService, SearchHit } from '../search/hybrid-search.service';
 
 export interface QueryEvents {
-  meta(data: { cache: 'exact' | 'semantic' | 'miss'; similarity?: number; sources: CachedSource[]; retrieval?: unknown }): void;
+  meta(data: {
+    cache: 'exact' | 'semantic' | 'miss';
+    similarity?: number;
+    sources: CachedSource[];
+    retrieval?: unknown;
+    retrievalMs?: number;
+  }): void;
+  /** Pipeline progress, so clients can show what the assistant is doing right now. */
+  stage(data: { stage: 'cache' | 'embed' | 'retrieve' | 'generate'; atMs: number; detail?: string }): void;
   token(text: string): void;
   done(data: Record<string, unknown>): void;
 }
@@ -80,12 +88,17 @@ export class QueryService {
         : 'all',
     };
 
+    const stage = (s: 'cache' | 'embed' | 'retrieve' | 'generate', detail?: string) =>
+      ev.stage({ stage: s, atMs: Date.now() - t0, detail });
+
     // 1. Exact cache (no embedding call needed).
+    stage('cache');
     let hit = await this.cache.lookup(scope, question);
 
     // 2. Embed the question (itself cached), then semantic cache.
     let embedding = await this.cache.getEmbedding(question);
     if (hit.kind === 'miss') {
+      stage('embed', embedding ? 'cached embedding' : config.llm.embeddingModel);
       if (!embedding) {
         embedding = await this.llm.embedOne(question);
         await this.cache.setEmbedding(question, embedding);
@@ -105,6 +118,7 @@ export class QueryService {
     }
 
     // 3. Hybrid retrieval (BM25 + vector, fused with RRF).
+    stage('retrieve', 'BM25 + vector, fused with RRF');
     const tRetrieval = Date.now();
     const hits = await this.search.search({ userId, query: question, embedding: embedding!, documentIds });
     const retrievalMs = Date.now() - tRetrieval;
@@ -113,6 +127,7 @@ export class QueryService {
     ev.meta({
       cache: 'miss',
       sources,
+      retrievalMs,
       retrieval: hits.map((h) => ({
         index: sources.find((s) => s.documentId === h.documentId && s.chunkIndex === h.chunkIndex)?.index,
         vectorRank: h.vectorRank,
@@ -140,6 +155,7 @@ export class QueryService {
     }
 
     // 5. Generate and stream.
+    stage('generate', config.llm.mock ? 'offline mock model' : config.llm.chatModel);
     const tGen = Date.now();
     let answer = '';
     let usage = { promptTokens: 0, completionTokens: 0 };

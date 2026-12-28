@@ -13,7 +13,7 @@ test('streams an answer with sources, then serves the repeat from cache', async 
   await expect(answer.locator('[data-status="done"]')).toBeVisible();
   await expect(answer).toContainText('According to the documents'); // offline mock LLM answer
   await expect(answer.getByText('live answer')).toBeVisible();
-  await expect(answer.getByText(/\d+ sources?/)).toBeVisible();
+  await expect(answer.locator('summary')).toBeVisible();
   await expect(page.getByTestId('chat-status')).toHaveText(/Answer ready\. \d+ sources?\./);
 
   await ask(page, 'which ticket queue handles err-9100');

@@ -20,7 +20,7 @@ export class QueryController {
 
   /**
    * POST /query/stream -> text/event-stream
-   * events: meta {cache, sources, retrieval} | token "text" | done {timings, usage} | error {message}
+   * events: stage {stage, atMs, detail} | meta {cache, sources, retrieval} | token "text" | done {timings, usage} | error {message}
    */
   @Post('stream')
   async stream(@CurrentUser() user: AuthUser, @Body() dto: QueryDto, @Req() req: Request, @Res() res: Response) {
@@ -37,6 +37,7 @@ export class QueryController {
         dto.documentIds,
         {
           meta: (d) => sse.send('meta', d),
+          stage: (d) => sse.send('stage', d),
           token: (t) => sse.send('token', t),
           done: (d) => sse.send('done', d),
         },

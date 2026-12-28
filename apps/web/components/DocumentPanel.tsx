@@ -2,6 +2,7 @@
 
 import { DragEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ACCEPTED_EXTENSIONS, DocumentItem, MAX_UPLOAD_MB, api, uploadFile, validateFile } from '@/lib/api';
+import { prefersReducedMotion } from '@/lib/motion';
 
 const UPLOAD_CONCURRENCY = 3;
 
@@ -49,7 +50,7 @@ export default function DocumentPanel({ selected, onSelectedChange, onDocsChange
       for (const d of list) {
         const before = prevStatus.current.get(d.id);
         if (before && before !== d.status) {
-          if (d.status === 'ready') onAnnounce(`${d.filename} is ready: ${d.chunkCount} chunks indexed.`);
+          if (d.status === 'ready') onAnnounce(`${d.filename} is ready: ${d.chunkCount} chunk${d.chunkCount === 1 ? "" : "s"} indexed.`);
           if (d.status === 'failed') onAnnounce(`${d.filename} failed to index.`);
         }
         prevStatus.current.set(d.id, d.status);
@@ -181,6 +182,13 @@ export default function DocumentPanel({ selected, onSelectedChange, onDocsChange
 
   async function remove(doc: DocumentItem) {
     setConfirmDelete(null);
+    const request = api(`/documents/${doc.id}`, { method: 'DELETE' });
+    // Particle disintegration while the DELETE is in flight (skipped for reduced motion).
+    const row = document.querySelector<HTMLElement>(`[data-doc-id="${doc.id}"]`);
+    if (row && !prefersReducedMotion()) {
+      const { disintegrate } = await import('@/lib/effects/disintegrate');
+      await disintegrate(row);
+    }
     // Optimistic delete: hide immediately, restore if the server refuses.
     const before = docs;
     applyDocs(docs.filter((d) => d.id !== doc.id));
@@ -188,9 +196,10 @@ export default function DocumentPanel({ selected, onSelectedChange, onDocsChange
     next.delete(doc.id);
     onSelectedChange(next);
     try {
-      await api(`/documents/${doc.id}`, { method: 'DELETE' });
+      await request;
       onAnnounce(`${doc.filename} deleted.`);
     } catch (e: any) {
+      if (row) row.style.visibility = '';
       applyDocs(before);
       setError(`Could not delete ${doc.filename}: ${e.message}`);
     }
@@ -269,7 +278,7 @@ export default function DocumentPanel({ selected, onSelectedChange, onDocsChange
 
       <ul className="doc-list" aria-labelledby="docs-heading">
         {pending.map((p) => (
-          <li key={p.key} className={`pending ${p.state}`} data-testid="pending-upload">
+          <li key={p.key} className={`pending genie ${p.state}`} data-testid="pending-upload">
             <div className="doc-row">
               <span className="doc-name" title={p.file.name}>
                 {p.file.name}
@@ -319,7 +328,13 @@ export default function DocumentPanel({ selected, onSelectedChange, onDocsChange
         {docs.length === 0 && pending.length === 0 && <li className="muted small empty">No documents yet.</li>}
 
         {docs.map((d) => (
-          <li key={d.id} className={selected.has(d.id) ? 'selected' : ''} data-testid="document" data-status={d.status}>
+          <li
+            key={d.id}
+            className={selected.has(d.id) ? 'selected' : ''}
+            data-testid="document"
+            data-status={d.status}
+            data-doc-id={d.id}
+          >
             <label className="doc-row">
               <input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} disabled={d.status !== 'ready'} />
               <span className="doc-name" title={d.filename}>
@@ -331,7 +346,7 @@ export default function DocumentPanel({ selected, onSelectedChange, onDocsChange
               <span className={`badge ${d.status}`}>{d.status}</span>
               <span className="muted">
                 {formatSize(d.sizeBytes)}
-                {d.status === 'ready' && ` · ${d.chunkCount} chunks`}
+                {d.status === 'ready' && ` · ${d.chunkCount} chunk${d.chunkCount === 1 ? '' : 's'}`}
               </span>
               <span className="doc-actions">
                 {(d.status === 'failed' || d.status === 'ready') && (

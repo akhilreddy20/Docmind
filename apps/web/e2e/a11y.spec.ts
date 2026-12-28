@@ -11,7 +11,7 @@ test('workspace with documents and an answer has no serious axe violations', asy
   await ask(page, 'Which ticket queue handles ERR-9100?');
   const answer = lastAnswer(page);
   await expect(answer.locator('[data-status="done"]')).toBeVisible();
-  await answer.getByText(/\d+ sources?/).click();
+  await answer.locator('summary').click();
   await answer.getByRole('button', { name: 'Show retrieval scores' }).click();
   await expectNoSeriousA11yViolations(page);
 });

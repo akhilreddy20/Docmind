@@ -4,7 +4,10 @@ import { FormEvent, KeyboardEvent, memo, useCallback, useEffect, useLayoutEffect
 import ReactMarkdown from 'react-markdown';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { DocumentItem, QueryMeta } from '@/lib/api';
-import { streamQuery } from '@/lib/query-stream';
+import { StageEvent, streamQuery } from '@/lib/query-stream';
+import { useReducedMotion } from '@/lib/motion';
+import Pipeline from './Pipeline';
+import SourceRing from './SourceRing';
 
 type Status = 'streaming' | 'reconnecting' | 'done' | 'stopped' | 'error';
 
@@ -17,6 +20,8 @@ export interface Message {
   documentIds?: string[];
   meta?: QueryMeta;
   stats?: Record<string, any>;
+  /** Server-reported pipeline progress for the "agentic build" view. */
+  stages?: StageEvent[];
   status?: Status;
   notice?: string;
   error?: string;
@@ -121,6 +126,7 @@ export default function Chat({ selected, docs, onAnswered }: Props) {
         question,
         documentIds,
         {
+          onStage: (e) => patch(aid, (m) => ({ ...m, stages: [...(m.stages ?? []), e] })),
           onMeta: (meta) => patch(aid, (m) => ({ ...m, meta, status: 'streaming', notice: undefined })),
           onToken: (t) => queueToken(aid, t),
           onDone: (stats) => {
@@ -130,7 +136,7 @@ export default function Chat({ selected, docs, onAnswered }: Props) {
           onRetry: ({ attempt, maxAttempts, reason }) => {
             dropTokens(aid);
             const notice = `Connection problem (${reason}). Retrying, attempt ${attempt} of ${maxAttempts}…`;
-            patch(aid, (m) => ({ ...m, content: '', meta: undefined, status: 'reconnecting', notice }));
+            patch(aid, (m) => ({ ...m, content: '', meta: undefined, stages: [], status: 'reconnecting', notice }));
             setPoliteMsg(notice);
           },
           onWaitingForNetwork: () => {
@@ -190,6 +196,7 @@ export default function Chat({ selected, docs, onAnswered }: Props) {
         content: '',
         meta: undefined,
         stats: undefined,
+        stages: [],
         error: undefined,
         retryAt: undefined,
         status: 'streaming',
@@ -413,6 +420,8 @@ const AssistantMessage = memo(function AssistantMessage({
 }) {
   const [showDebug, setShowDebug] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const reduced = useReducedMotion();
+  const [view, setView] = useState<'ring' | 'list' | null>(null);
   const cache = m.meta?.cache;
   const waiting = m.retryAt !== undefined && now < m.retryAt;
 
@@ -424,6 +433,8 @@ const AssistantMessage = memo(function AssistantMessage({
   }, [m.retryAt]);
 
   const streaming = m.status === 'streaming' || m.status === 'reconnecting';
+  // Ring (cylinder carousel) for 3+ sources unless the user prefers reduced motion.
+  const sourceView = view ?? (!reduced && (m.meta?.sources.length ?? 0) >= 3 ? 'ring' : 'list');
   return (
     <div className="answer" data-status={m.status}>
       {(cache || m.stats) && (
@@ -439,6 +450,7 @@ const AssistantMessage = memo(function AssistantMessage({
           {m.stats?.usage && <span className="muted">{m.stats.usage.promptTokens + m.stats.usage.completionTokens} tokens</span>}
         </div>
       )}
+      <Pipeline stages={m.stages ?? []} meta={m.meta} stats={m.stats} status={m.status} />
       {m.notice && (
         <div className="notice small" data-testid="stream-notice">
           {m.notice}
@@ -464,6 +476,19 @@ const AssistantMessage = memo(function AssistantMessage({
           <summary>
             {m.meta.sources.length} source{m.meta.sources.length === 1 ? '' : 's'}
           </summary>
+          {m.meta.sources.length >= 3 && (
+            <div className="view-toggle small" role="group" aria-label="Sources view">
+              <button type="button" className="link small" aria-pressed={sourceView === 'ring'} onClick={() => setView('ring')}>
+                Ring view
+              </button>
+              <button type="button" className="link small" aria-pressed={sourceView === 'list'} onClick={() => setView('list')}>
+                List view
+              </button>
+            </div>
+          )}
+          {sourceView === 'ring' ? (
+            <SourceRing sources={m.meta.sources} />
+          ) : (
           <ol>
             {m.meta.sources.map((s) => (
               <li key={`${s.documentId}-${s.chunkIndex}`}>
@@ -474,6 +499,7 @@ const AssistantMessage = memo(function AssistantMessage({
               </li>
             ))}
           </ol>
+          )}
           {m.meta.retrieval && m.meta.retrieval.length > 0 && (
             <>
               <button type="button" className="link small" aria-expanded={showDebug} onClick={() => setShowDebug(!showDebug)}>

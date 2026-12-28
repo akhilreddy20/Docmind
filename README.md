@@ -10,9 +10,11 @@ Ask natural-language questions across your own documents (PDF, DOCX, Markdown, T
 **Live demo:** https://documind-web-5vdb.onrender.com — create an account, upload a document (try the files in `samples/`) and ask a question.
 <sub>Hosted on Render's free tier (`render.yaml`): the first visit after ~15 minutes idle takes about a minute to wake up. The free tier has no background workers, so the demo runs the ingestion worker inside the API process (`RUN_WORKER_IN_API=true`) and uses Render Key Value, where the semantic cache falls back to its brute-force mode instead of RediSearch.</sub>
 
-![DocuMind: streamed answer with sources, hybrid retrieval scores (vector rank, cosine, BM25) and an exact cache hit](docs/screenshot.png)
+![DocuMind workspace: the answer pipeline built from live server stages, and the sources on a 3D cylinder carousel](docs/screenshot.jpg)
 
-<sub>Screenshot taken in offline mock mode (`MOCK_LLM=true`). The retrieval table shows the vector and BM25 rankings that Reciprocal Rank Fusion combines; the second question is served from the Redis cache in 3 ms.</sub>
+<sub>Screenshots taken in offline mock mode (`MOCK_LLM=true`). Above: the answer pipeline (cache → embed → hybrid retrieval → generate) assembled from real server stages, and the sources on a cylinder carousel. Below: the sign-in page with the 3D document flythrough and the liquid cursor reveal settled on the answer.</sub>
+
+![DocuMind sign-in: documents flying through 3D space, a clip-path headline reveal and a liquid cursor reveal of the cited answer](docs/signin.jpg)
 
 ```
 ┌────────────┐   POST /query/stream (SSE)   ┌──────────────────────── NestJS API ───────────────────────┐
@@ -52,7 +54,30 @@ The Next.js app (`apps/web`) is built to stay usable on bad networks, with long 
 | **Virtualized history** | `@tanstack/react-virtual` with measured, variable-height rows. With 2,000 messages only about 18 are in the DOM (176 elements on the whole page). The view sticks to the bottom while an answer streams, unless you scroll up, and a "Jump to latest" button appears when you do. |
 | **Optimistic uploads** | Files appear in the list immediately. They are checked client-side (type, size) and uploaded with `XMLHttpRequest`, three at a time, with byte-level progress bars. Each upload can be cancelled; failures can be retried or dismissed. The temporary row is replaced in place by the server's document, which then shows the worker's indexing progress. Deletes are optimistic too, and roll back if the server refuses. |
 | **Accessibility** | Landmarks and headings, a skip link, and visible focus rings. The conversation is an ARIA `feed`: each message is an `article` with `aria-posinset` / `aria-setsize`, which stays correct even though most messages are virtualized away. <kbd>Page Up</kbd> / <kbd>Page Down</kbd> move between messages, <kbd>Ctrl</kbd>+<kbd>End</kbd> returns to the question box and <kbd>Esc</kbd> stops an answer. Screen readers hear polite announcements ("Answer ready. 3 sources", "error-codes.txt is ready") rather than every streamed token, and errors use `role="alert"`. Progress bars expose their values. All text meets WCAG AA contrast, and animations are disabled under `prefers-reduced-motion`. axe-core runs in the E2E suite. |
+| **Interface effects** | Each effect is tied to something the product actually does, and all of them switch to a static UI under `prefers-reduced-motion`. See [Interface effects](#interface-effects). |
 | **Code splitting** | The chat workspace (markdown renderer, virtualizer) is loaded with `next/dynamic`, so the sign-in page ships 106 kB of first-load JS instead of 160 kB. A static shell is prerendered, so the first paint is never blank. |
+
+## Interface effects
+
+The effects are there to explain the product, not to decorate it. Each one is mapped to a real event, is cheap, and turns off under `prefers-reduced-motion`.
+
+| Effect | Where | What it shows | Cost |
+|---|---|---|---|
+| **3D page flythrough** | Sign-in hero | Your documents streaming past: the corpus DocuMind searches | CSS `transform`/`opacity` keyframes only, so it runs on the compositor with no main-thread work |
+| **Clip-path reveal** | Sign-in headline, the answer pipeline's steps | Text wipes in as it becomes true | One-shot CSS |
+| **Liquid cursor reveal** | Sign-in hero | A document shown "unread"; a trail of three lagging blobs reveals the highlighted, cited answer underneath. Until you move the mouse, it wanders, then settles on the answer and swells to cover it | One rAF loop writing six CSS variables. It stops when idle, off-screen or in a background tab, and is skipped on touch screens |
+| **3D product flip** | Sign-in card | "Sign in" ⇄ "Create account" flips like a card, with a sheen sweep. Focus lands in the email field afterwards | CSS keyframes |
+| **Hyperspace tunnel** | After sign-in | A 650 ms jump to light speed that hides the download of the workspace code (fetched in parallel) | Canvas 2D, about 320 streaks, removed when done |
+| **Agentic build** | Every answer | The RAG pipeline assembles itself from real SSE `stage` events: answer cache → embed question → hybrid retrieval → generate. Each step then reports what it did: cache miss/hit, model, "3 sources · 14 ms", "2.9 s · 953 tok". On a cache hit the skipped steps say so | React state from events the server already sends |
+| **Cylinder carousel + click momentum** | Sources (3 or more) | Source cards on an arc of a 3D cylinder. Flick to spin: it coasts with friction, snaps to a card and rubber-bands at the ends. Click a card to bring it forward; ← → Home End and buttons work too. "List view" is always available | Transforms only; the loop runs only while it moves. Screen readers get a carousel/slide structure and a live "Source 2 of 3" |
+| **Genie** | New uploads | The file pours out of the upload button into the list | CSS keyframes (`transform` + `clip-path`) |
+| **Particle disintegration** | Deleting a document | The row turns to dust while the DELETE request is in flight. Its text is drawn with its own fonts onto a canvas, sampled into particles and blown away | About 1–2k particles for 750 ms, no html2canvas, loaded on first delete |
+
+Cost was measured on the production build:
+
+- **Sign-in page:** still 100 on every Lighthouse category on mobile and desktop. The hero only shows at 960 px and wider, so phones don't download or animate it.
+- **Animated hero:** while it runs, the main thread has 0 long tasks. The 95th-percentile frame time is 16.8 ms (60 fps), or 33 ms with the CPU throttled 4×.
+- **JavaScript:** the sign-in page's first-load JS went from 106 kB to 108 kB. The hyperspace and particle code load only when they are first used.
 
 ## Quick start (Docker)
 
@@ -88,17 +113,17 @@ Measured on the production build (`next build && next start`), with the API on t
 
 | Page | Form factor | Performance | Accessibility | Best practices | SEO | FCP | LCP | TBT | CLS |
 |---|---|---|---|---|---|---|---|---|---|
-| Sign-in | mobile | 100 | 100 | 100 | 100 | 0.6 s | 0.8 s | 76 ms | 0 |
-| Sign-in | desktop | 100 | 100 | 100 | 100 | 0.2 s | 0.2 s | 0 ms | 0 |
-| Workspace (signed in, 3 documents) | mobile | 97 | 100 | 100 | 100 | 0.7 s | 1.8 s | 164 ms | 0 |
+| Sign-in (animated hero hidden below 960 px) | mobile | 100 | 100 | 100 | 100 | 0.7 s | 0.9 s | 88 ms | 0 |
+| Sign-in (with flythrough + liquid reveal) | desktop | 100 | 100 | 100 | 100 | 0.2 s | 0.2 s | 0 ms | 0 |
+| Workspace (signed in, 3 documents) | mobile | 98 | 100 | 100 | 100 | 0.6 s | 1.6 s | 145 ms | 0 |
 | Workspace (signed in, 3 documents) | desktop | 100 | 100 | 100 | 100 | 0.2 s | 0.4 s | 0 ms | 0.001 |
 
 **Core Web Vitals in a real session** (`perf/web-vitals.mjs`): load the workspace, type and send 3 questions (streamed answers), wheel-scroll the history, and open the sources. Metrics come from Next's `useReportWebVitals` (the `web-vitals` library), with the CPU throttled 4× and a 1280×800 viewport:
 
 | Session | LCP | INP | CLS | FCP | TTFB | Elements in DOM | Longest task |
 |---|---|---|---|---|---|---|---|
-| Fresh conversation | 0.90 s | 48 ms | 0.001 | 0.17 s | 12 ms | 110 | 135 ms |
-| 2,000-message history | 1.44 s | 48 ms | 0.043 | 0.14 s | 12 ms | 176 (18 messages) | 128 ms |
+| Fresh conversation | 0.88 s | 48 ms | 0.001 | 0.15 s | 10 ms | 109 | 140 ms |
+| 2,000-message history | 1.42 s | 48 ms | 0.043 | 0.15 s | 8 ms | 176 (18 messages) | 132 ms |
 
 All of these are in Google's "good" range (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1). With virtualization, input latency doesn't change as the history grows: INP is 48 ms with 2,000 messages, the same as with none. The 0.04 CLS in the long-history run comes from loading 2,000 messages into the view at once (estimated row heights being corrected as rows are measured); a normal conversation stays at 0.001.
 
@@ -123,8 +148,10 @@ These numbers are from a fast machine on localhost, so treat them as an upper bo
 ```bash
 curl -N -X POST localhost:4000/query/stream -H "authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"question":"What does ERR-5003 mean?"}'
+# event: stage
+# data: {"stage":"cache","atMs":1}          (then embed, retrieve, generate as each starts)
 # event: meta
-# data: {"cache":"miss","sources":[...],"retrieval":[{"vectorRank":1,"keywordRank":1,...}]}
+# data: {"cache":"miss","sources":[...],"retrievalMs":12,"retrieval":[{"vectorRank":1,"keywordRank":1,...}]}
 # event: token
 # data: "ERR-5003 is an upstream "
 # event: done
@@ -181,13 +208,14 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-There are 23 tests in `apps/web/e2e/`:
+There are 27 tests in `apps/web/e2e/`:
 
 - **Auth:** registering, signing out and back in, and the accessible error shown for a wrong password.
 - **Uploads:** the optimistic row with progress, instant rejection of an unsupported file, retrying a failed upload, and the optimistic delete with confirmation.
 - **Streaming:** sources and the exact-cache repeat; cancelling with Esc or the Stop button, then retrying; an automatic retry after the connection drops mid-stream; backoff on 503s; giving up after repeated failures and offering a manual retry; a 429 waiting for Retry-After; and offline → online recovery.
 - **Virtualization:** 2,000 messages with fewer than 60 in the DOM, plus scrolling, "Jump to latest", and Page Up/Down and Ctrl+End navigation.
 - **Accessibility:** axe (WCAG 2.1 AA) on the sign-in page and the workspace, and a keyboard-only flow from the skip link through upload, ask and reading the answer.
+- **Effects:** the pipeline is built from real server stages and shows skipped steps on a cache hit. The sources cylinder works with the keyboard, the buttons and a drag flick, and falls back to a list view; axe runs on it too. Deleting a row produces particles and cleans them up. Under reduced motion every effect turns into the static UI.
 - **SSE parser:** unit tests for arbitrary chunk splits and CRLF.
 
 Failures that involve the network are simulated with `page.route`, so they are deterministic.
@@ -201,7 +229,7 @@ CI (`.github/workflows/ci.yml`) runs on every push:
 | End-to-end smoke (mock LLM) | real Postgres/pgvector + Redis: upload → worker ingestion → hybrid search → SSE → exact cache hit |
 | Semantic cache on Redis Stack | the RediSearch HNSW path: `semanticCacheMode` is `redisearch` and a paraphrased question is a semantic cache hit |
 | Live OpenAI smoke | the same flow against the real OpenAI API. Runs only when the `OPENAI_API_KEY` repository secret is set |
-| Web E2E (Playwright, axe) | the 23 browser tests above, against real Postgres + Redis + API + worker |
+| Web E2E (Playwright, axe) | the 27 browser tests above, against real Postgres + Redis + API + worker |
 | Lighthouse budgets | Lighthouse CI on the production build: accessibility and CLS fail the build, performance metrics warn |
 | Docker images build | both Dockerfiles build |
 
@@ -219,7 +247,9 @@ apps/api/src
   query/                        RAG orchestration + SSE controller
   llm/                          OpenAI wrapper + offline mock
 apps/web
-  components/                   Workspace, DocumentPanel (optimistic uploads), Chat (virtualized ARIA feed)
+  components/                   Workspace, DocumentPanel (optimistic uploads), Chat (virtualized ARIA feed),
+                                Pipeline (agentic build), SourceRing (cylinder carousel), auth/ (flythrough, liquid reveal)
+  lib/effects/                  hyperspace tunnel, particle disintegration (lazy-loaded)
   lib/query-stream.ts           resilient SSE streaming: cancel, retries, stall + offline handling
   lib/sse.ts                    incremental SSE parser
   e2e/                          Playwright + axe tests
